@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StoryFix — AI Fiction Troubleshooter</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #100e0c;
+      --card:      #1c1916;
+      --surface:   #242019;
+      --border:    #332e28;
+      --parchment: #e8dcc8;
+      --muted:     #8a7e6e;
+      --accent:    #c4522a;
+      --accent-lt: #e8704a;
+      --gold:      #c9913a;
+      --success:   #5a9e6f;
+      --radius:    10px;
+      --shadow:    0 4px 24px rgba(0,0,0,.5);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--parchment);
+      font-family: 'Georgia', 'Times New Roman', serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 32px;
+      border-bottom: 1px solid var(--border);
+      background: #0d0b09;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--parchment);
+      letter-spacing: -.5px;
+    }
+    .logo-icon {
+      width: 34px;
+      height: 34px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+    }
+    .logo-sub {
+      font-size: .7rem;
+      color: var(--muted);
+      font-weight: 400;
+      letter-spacing: .5px;
+      text-transform: uppercase;
+      font-family: sans-serif;
+    }
+    .key-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--parchment);
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .85rem;
+      font-family: sans-serif;
+      transition: border-color .2s, background .2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .key-btn:hover { border-color: var(--gold); background: #2c2820; }
+    .key-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .key-dot.active { background: var(--success); }
+
+    /* ── TABS ── */
+    nav.tabs {
+      display: flex;
+      gap: 2px;
+      padding: 0 32px;
+      background: #0d0b09;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    nav.tabs button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 14px 18px;
+      cursor: pointer;
+      font-size: .9rem;
+      font-family: sans-serif;
+      border-bottom: 3px solid transparent;
+      transition: color .2s, border-color .2s;
+      white-space: nowrap;
+    }
+    nav.tabs button:hover { color: var(--parchment); }
+    nav.tabs button.active {
+      color: var(--parchment);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ── MAIN ── */
+    main {
+      flex: 1;
+      padding: 32px;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .panel-header {
+      margin-bottom: 28px;
+    }
+    .panel-header h2 {
+      font-size: 1.5rem;
+      color: var(--parchment);
+      margin-bottom: 6px;
+    }
+    .panel-header p {
+      color: var(--muted);
+      font-size: .9rem;
+      font-family: sans-serif;
+      line-height: 1.5;
+    }
+
+    /* ── FORM ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .form-grid.full { grid-template-columns: 1fr; }
+    @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: var(--muted);
+      font-family: sans-serif;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--parchment);
+      padding: 10px 14px;
+      font-size: .95rem;
+      font-family: 'Georgia', serif;
+      resize: vertical;
+      transition: border-color .2s;
+      line-height: 1.5;
+    }
+    .field input::placeholder,
+    .field textarea::placeholder { color: #5a5040; }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .field select option { background: #1c1916; }
+    .field textarea { min-height: 130px; }
+    .field textarea.tall { min-height: 200px; }
+
+    /* ── GENERATE BTN ── */
+    .generate-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .generate-btn {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      padding: 12px 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: .95rem;
+      font-family: sans-serif;
+      font-weight: 600;
+      letter-spacing: .3px;
+      transition: background .2s, transform .1s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .generate-btn:hover { background: var(--accent-lt); }
+    .generate-btn:active { transform: scale(.98); }
+    .generate-btn:disabled { background: var(--border); cursor: not-allowed; }
+    .hint { color: var(--muted); font-size: .8rem; font-family: sans-serif; }
+
+    /* ── SPINNER ── */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESULTS ── */
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-top: 24px;
+      overflow: hidden;
+      display: none;
+    }
+    .result-card.visible { display: block; }
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .result-header span {
+      font-size: .8rem;
+      font-family: sans-serif;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .8px;
+    }
+    .copy-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: .78rem;
+      font-family: sans-serif;
+      transition: border-color .2s, color .2s;
+    }
+    .copy-btn:hover { border-color: var(--gold); color: var(--parchment); }
+    .copy-btn.copied { border-color: var(--success); color: var(--success); }
+    .result-body {
+      padding: 22px;
+      font-size: .95rem;
+      line-height: 1.8;
+      color: var(--parchment);
+      white-space: pre-wrap;
+      font-family: 'Georgia', serif;
+    }
+    .result-body h3 {
+      font-size: 1rem;
+      color: var(--gold);
+      margin: 18px 0 6px;
+      font-family: sans-serif;
+    }
+    .result-body h3:first-child { margin-top: 0; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.75);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      width: 480px;
+      max-width: 95vw;
+      box-shadow: var(--shadow);
+    }
+    .modal h3 {
+      font-size: 1.2rem;
+      margin-bottom: 8px;
+      color: var(--parchment);
+    }
+    .modal p {
+      font-size: .85rem;
+      color: var(--muted);
+      margin-bottom: 18px;
+      font-family: sans-serif;
+      line-height: 1.5;
+    }
+    .modal-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--parchment);
+      padding: 11px 14px;
+      font-size: .95rem;
+      font-family: sans-serif;
+      margin-bottom: 14px;
+    }
+    .modal-input:focus { outline: none; border-color: var(--accent); }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+    .modal-save {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      padding: 9px 22px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: .9rem;
+      font-family: sans-serif;
+      font-weight: 600;
+    }
+    .modal-cancel {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 9px 18px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: .9rem;
+      font-family: sans-serif;
+    }
+    .privacy-note {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 8px;
+      font-family: sans-serif;
+    }
+
+    /* ── HERO (no API key) ── */
+    .no-key-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-family: sans-serif;
+    }
+    .no-key-banner p { font-size: .88rem; color: var(--muted); }
+    .no-key-banner strong { color: var(--parchment); }
+    .no-key-link {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 8px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .85rem;
+      font-family: sans-serif;
+      white-space: nowrap;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 24px 32px;
+      color: var(--muted);
+      font-size: .78rem;
+      font-family: sans-serif;
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--parchment); }
+
+    /* ── DIVIDER ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 24px 0;
+    }
+
+    /* ── TAG ROW ── */
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tag {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: .78rem;
+      font-family: sans-serif;
+      cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .tag:hover, .tag.selected {
+      border-color: var(--accent);
+      color: var(--parchment);
+    }
+    .tag.selected { background: rgba(196,82,42,.1); }
+
+    /* error */
+    .error-msg {
+      color: #e07070;
+      font-size: .85rem;
+      font-family: sans-serif;
+      margin-top: 10px;
+      display: none;
+    }
+    .error-msg.visible { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- API Key Modal -->
+<div class="modal-overlay" id="keyModal">
+  <div class="modal">
+    <h3>Anthropic API Key</h3>
+    <p>
+      StoryFix sends your manuscript text directly to Anthropic's Claude model from your browser.
+      Your key and writing are never stored on any server.
+    </p>
+    <input
+      class="modal-input"
+      type="password"
+      id="keyInput"
+      placeholder="sk-ant-..."
+      autocomplete="off"
+    />
+    <div class="privacy-note">Stored only in your browser's localStorage. Never transmitted to any third party.</div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button class="modal-cancel" id="keyCancel">Cancel</button>
+      <button class="modal-save" id="keySave">Save Key</button>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">&#9998;</div>
+    <div>
+      StoryFix
+      <div class="logo-sub">AI Fiction Troubleshooter</div>
+    </div>
+  </div>
+  <button class="key-btn" id="openKeyBtn">
+    <span class="key-dot" id="keyDot"></span>
+    <span id="keyLabel">Set API Key</span>
+  </button>
+</header>
+
+<!-- Tab Nav -->
+<nav class="tabs">
+  <button class="active" data-tab="plot">Plot Diagnosis</button>
+  <button data-tab="character">Character Audit</button>
+  <button data-tab="scene">Scene Rescue</button>
+  <button data-tab="dialogue">Dialogue Doctor</button>
+  <button data-tab="world">World Consistency</button>
+</nav>
+
+<main>
+
+  <!-- ── PLOT DIAGNOSIS ── -->
+  <div class="panel active" id="tab-plot">
+    <div class="panel-header">
+      <h2>Plot Diagnosis</h2>
+      <p>Describe exactly where you are in your story and what feels broken. The more specific you are, the better the diagnosis.</p>
+    </div>
+
+    <div id="noKeyBanner" class="no-key-banner" style="display:none;">
+      <p><strong>API key required.</strong> StoryFix uses Claude to analyze your work. Your writing never leaves your browser.</p>
+      <button class="no-key-link" onclick="openKeyModal()">Add API Key</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>Genre</label>
+        <select id="plot-genre">
+          <option value="">Select genre...</option>
+          <option>Literary Fiction</option>
+          <option>Fantasy</option>
+          <option>Science Fiction</option>
+          <option>Mystery / Thriller</option>
+          <option>Romance</option>
+          <option>Horror</option>
+          <option>Historical Fiction</option>
+          <option>Young Adult</option>
+          <option>Contemporary Fiction</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Story Stage</label>
+        <select id="plot-stage">
+          <option value="">Where are you stuck?</option>
+          <option>Act 1 / Opening</option>
+          <option>Inciting Incident</option>
+          <option>Act 2 / Rising Action</option>
+          <option>Midpoint</option>
+          <option>Act 2 Collapse / All Is Lost</option>
+          <option>Act 3 / Climax</option>
+          <option>Resolution</option>
+          <option>Overall Structure</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>Brief Story Summary (2-4 sentences)</label>
+      <textarea id="plot-summary" placeholder="Your protagonist and their core want/need, the main conflict, and the stakes..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What feels broken? Describe the problem as precisely as you can.</label>
+      <textarea id="plot-problem" class="tall" placeholder="E.g. My protagonist is passive in the second act — events keep happening to her rather than her driving them. She reacts but never decides anything. I don't know how to give her more agency without breaking the plot I already have..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What have you already tried? (optional)</label>
+      <textarea id="plot-tried" placeholder="E.g. I tried adding a subplot to give her something to pursue but it felt disconnected from the main story..."></textarea>
+    </div>
+
+    <div class="generate-row">
+      <button class="generate-btn" id="plot-btn" onclick="generate('plot')">
+        <span id="plot-spinner" class="spinner"></span>
+        <span id="plot-btn-text">Diagnose My Plot</span>
+      </button>
+      <span class="hint">Takes 15-30 seconds</span>
+    </div>
+    <div class="error-msg" id="plot-error"></div>
+    <div class="result-card" id="plot-result">
+      <div class="result-header">
+        <span>Plot Diagnosis</span>
+        <button class="copy-btn" onclick="copyResult('plot-result')">Copy</button>
+      </div>
+      <div class="result-body" id="plot-output"></div>
+    </div>
+  </div>
+
+  <!-- ── CHARACTER AUDIT ── -->
+  <div class="panel" id="tab-character">
+    <div class="panel-header">
+      <h2>Character Audit</h2>
+      <p>When a character feels flat, unconvincing, or is behaving in ways that don't make sense, this tool identifies what's missing and how to fix it.</p>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>Character Role</label>
+        <select id="char-role">
+          <option value="">Select role...</option>
+          <option>Protagonist</option>
+          <option>Antagonist</option>
+          <option>Love Interest</option>
+          <option>Best Friend / Sidekick</option>
+          <option>Mentor</option>
+          <option>Supporting Character</option>
+          <option>Villain</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Character Name</label>
+        <input type="text" id="char-name" placeholder="e.g. Elara, Detective Morrison..." />
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What do you know about this character? (description, backstory, traits)</label>
+      <textarea id="char-description" class="tall" placeholder="Age, background, how they present to the world, key backstory events, their stated goal in the story, their relationships..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What's the specific problem with this character?</label>
+      <textarea id="char-problem" class="tall" placeholder="E.g. My antagonist is motivated by pure evil and readers find him cartoonish. He does terrible things but there's no logic to why. I want him to feel genuinely threatening and maybe even understandable..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:8px;">
+      <label>What kind of feedback do you need most?</label>
+    </div>
+    <div class="tag-row" id="char-tags">
+      <div class="tag selected" onclick="toggleTag(this)">Motivation</div>
+      <div class="tag" onclick="toggleTag(this)">Consistency</div>
+      <div class="tag" onclick="toggleTag(this)">Arc / Growth</div>
+      <div class="tag" onclick="toggleTag(this)">Backstory Logic</div>
+      <div class="tag" onclick="toggleTag(this)">Relationships</div>
+      <div class="tag" onclick="toggleTag(this)">Voice / Distinctiveness</div>
+      <div class="tag" onclick="toggleTag(this)">Reader Sympathy</div>
+    </div>
+
+    <div class="generate-row" style="margin-top:16px;">
+      <button class="generate-btn" onclick="generate('char')">
+        <span id="char-spinner" class="spinner"></span>
+        <span id="char-btn-text">Audit This Character</span>
+      </button>
+      <span class="hint">Takes 15-30 seconds</span>
+    </div>
+    <div class="error-msg" id="char-error"></div>
+    <div class="result-card" id="char-result">
+      <div class="result-header">
+        <span>Character Audit</span>
+        <button class="copy-btn" onclick="copyResult('char-result')">Copy</button>
+      </div>
+      <div class="result-body" id="char-output"></div>
+    </div>
+  </div>
+
+  <!-- ── SCENE RESCUE ── -->
+  <div class="panel" id="tab-scene">
+    <div class="panel-header">
+      <h2>Scene Rescue</h2>
+      <p>Paste a scene that isn't working and describe what feels off. You'll get structural analysis and concrete revision notes — not a rewrite, but precise guidance so you can fix it yourself.</p>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>Scene's purpose in the story</label>
+        <select id="scene-purpose">
+          <option value="">Select purpose...</option>
+          <option>Establish character</option>
+          <option>Introduce conflict</option>
+          <option>Escalate tension</option>
+          <option>Reveal information</option>
+          <option>Emotional turning point</option>
+          <option>Action / confrontation</option>
+          <option>Recovery / reflection</option>
+          <option>Relationship development</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Scene POV</label>
+        <select id="scene-pov">
+          <option value="">Select POV...</option>
+          <option>First Person</option>
+          <option>Third Person Limited</option>
+          <option>Third Person Omniscient</option>
+          <option>Second Person</option>
+          <option>Multiple POV</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>Paste the scene (up to ~1000 words recommended)</label>
+      <textarea id="scene-text" class="tall" style="min-height:250px;" placeholder="Paste your scene here. The more complete it is, the more precise the feedback will be..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What's not working? What does this scene need to do that it isn't doing?</label>
+      <textarea id="scene-problem" placeholder="E.g. The scene feels lifeless even though it has an argument. Both characters say exactly what they mean and nothing interesting happens beneath the surface. It reads like a transcript..."></textarea>
+    </div>
+
+    <div class="generate-row">
+      <button class="generate-btn" onclick="generate('scene')">
+        <span id="scene-spinner" class="spinner"></span>
+        <span id="scene-btn-text">Diagnose This Scene</span>
+      </button>
+      <span class="hint">Takes 20-40 seconds</span>
+    </div>
+    <div class="error-msg" id="scene-error"></div>
+    <div class="result-card" id="scene-result">
+      <div class="result-header">
+        <span>Scene Analysis</span>
+        <button class="copy-btn" onclick="copyResult('scene-result')">Copy</button>
+      </div>
+      <div class="result-body" id="scene-output"></div>
+    </div>
+  </div>
+
+  <!-- ── DIALOGUE DOCTOR ── -->
+  <div class="panel" id="tab-dialogue">
+    <div class="panel-header">
+      <h2>Dialogue Doctor</h2>
+      <p>Paste dialogue that sounds flat, on-the-nose, or out of character. You'll get a line-level breakdown of what's wrong and specific revision strategies.</p>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>Character context: who are these people and what's their relationship?</label>
+      <textarea id="dialogue-context" placeholder="E.g. Sarah and Marcus are ex-partners who separated six months ago after he missed her gallery opening for work. This is their first conversation since. Sarah is angry but hiding it; Marcus doesn't fully understand what he did wrong..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What should this exchange accomplish? (subtext goal)</label>
+      <input type="text" id="dialogue-goal" placeholder="E.g. Establish unresolved tension while pretending to be civil. Marcus should reveal he still wants to reconcile without saying it directly." />
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>Paste the dialogue exchange</label>
+      <textarea id="dialogue-text" class="tall" style="min-height:220px;" placeholder='"Hey," she said.&#10;"Hey." Marcus glanced at his phone. "You look good."&#10;"Thanks." She looked away.&#10;...paste your exchange here'></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What specifically feels wrong?</label>
+      <textarea id="dialogue-problem" placeholder="E.g. It feels too blunt — they're basically stating their feelings out loud instead of dancing around them. Also Marcus doesn't sound like himself; he's too articulate here when normally he deflects..."></textarea>
+    </div>
+
+    <div class="generate-row">
+      <button class="generate-btn" onclick="generate('dialogue')">
+        <span id="dialogue-spinner" class="spinner"></span>
+        <span id="dialogue-btn-text">Fix My Dialogue</span>
+      </button>
+      <span class="hint">Takes 15-25 seconds</span>
+    </div>
+    <div class="error-msg" id="dialogue-error"></div>
+    <div class="result-card" id="dialogue-result">
+      <div class="result-header">
+        <span>Dialogue Analysis</span>
+        <button class="copy-btn" onclick="copyResult('dialogue-result')">Copy</button>
+      </div>
+      <div class="result-body" id="dialogue-output"></div>
+    </div>
+  </div>
+
+  <!-- ── WORLD CONSISTENCY ── -->
+  <div class="panel" id="tab-world">
+    <div class="panel-header">
+      <h2>World Consistency</h2>
+      <p>Describe your setting's rules and the inconsistency or gap you've discovered. Get a structured analysis with potential explanations and fix options that preserve your story logic.</p>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>Setting / World Type</label>
+      <select id="world-type">
+        <option value="">Select setting...</option>
+        <option>Contemporary Realism</option>
+        <option>Secondary World Fantasy</option>
+        <option>Urban Fantasy</option>
+        <option>Science Fiction (near-future)</option>
+        <option>Science Fiction (far-future / space)</option>
+        <option>Dystopia / Post-Apocalyptic</option>
+        <option>Historical Fiction</option>
+        <option>Horror</option>
+        <option>Magical Realism</option>
+        <option>Other</option>
+      </select>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>World rules relevant to this issue (what you've established so far)</label>
+      <textarea id="world-rules" class="tall" placeholder="E.g. In my world, magic draws from the user's life force — every spell shortens their lifespan. The more powerful the spell, the more years it costs. The protagonist knows this and has used magic sparingly..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>Describe the inconsistency or gap you've found</label>
+      <textarea id="world-problem" class="tall" placeholder="E.g. In chapter 14, my protagonist uses a massive spell to stop an avalanche — one that should cost decades of her life — but the story continues as if she's fine. I didn't think through the consequences and now I have 80,000 words written after that point that assume she's healthy..."></textarea>
+    </div>
+
+    <div class="field" style="margin-bottom:16px;">
+      <label>What constraints can't you change? (optional)</label>
+      <input type="text" id="world-constraints" placeholder="E.g. The chapter 14 scene must stay because it's a fan-favorite moment I promised readers. The ending also can't change." />
+    </div>
+
+    <div class="generate-row">
+      <button class="generate-btn" onclick="generate('world')">
+        <span id="world-spinner" class="spinner"></span>
+        <span id="world-btn-text">Fix the Inconsistency</span>
+      </button>
+      <span class="hint">Takes 15-30 seconds</span>
+    </div>
+    <div class="error-msg" id="world-error"></div>
+    <div class="result-card" id="world-result">
+      <div class="result-header">
+        <span>World Analysis</span>
+        <button class="copy-btn" onclick="copyResult('world-result')">Copy</button>
+      </div>
+      <div class="result-body" id="world-output"></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  StoryFix uses Claude by Anthropic. Your writing is sent directly from your browser to Anthropic.
+  No manuscript data is stored anywhere.
+  &nbsp;|&nbsp;
+  <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">Get an API Key</a>
+</footer>
+
+<script>
+// ── STATE ──
+let apiKey = localStorage.getItem('sf_api_key') || '';
+updateKeyUI();
+
+// ── API KEY MODAL ──
+function openKeyModal() {
+  document.getElementById('keyInput').value = apiKey;
+  document.getElementById('keyModal').classList.add('open');
+  setTimeout(() => document.getElementById('keyInput').focus(), 100);
+}
+function closeKeyModal() {
+  document.getElementById('keyModal').classList.remove('open');
+}
+document.getElementById('openKeyBtn').addEventListener('click', openKeyModal);
+document.getElementById('keyCancel').addEventListener('click', closeKeyModal);
+document.getElementById('keySave').addEventListener('click', () => {
+  const v = document.getElementById('keyInput').value.trim();
+  if (v) {
+    apiKey = v;
+    localStorage.setItem('sf_api_key', v);
+    updateKeyUI();
+  }
+  closeKeyModal();
+});
+document.getElementById('keyModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('keyModal')) closeKeyModal();
+});
+
+function updateKeyUI() {
+  const dot = document.getElementById('keyDot');
+  const lbl = document.getElementById('keyLabel');
+  const banner = document.getElementById('noKeyBanner');
+  if (apiKey) {
+    dot.classList.add('active');
+    lbl.textContent = 'API Key Set';
+    if (banner) banner.style.display = 'none';
+  } else {
+    dot.classList.remove('active');
+    lbl.textContent = 'Set API Key';
+    if (banner) banner.style.display = 'flex';
+  }
+}
+
+// ── TAB SWITCHING ──
+document.querySelectorAll('nav.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav.tabs button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── TAG TOGGLE ──
+function toggleTag(el) {
+  el.classList.toggle('selected');
+}
+function getSelectedTags(containerId) {
+  return Array.from(document.querySelectorAll(`#${containerId} .tag.selected`))
+    .map(t => t.textContent.trim());
+}
+
+// ── COPY ──
+function copyResult(cardId) {
+  const output = document.getElementById(cardId).querySelector('.result-body').textContent;
+  navigator.clipboard.writeText(output).then(() => {
+    const btn = document.getElementById(cardId).querySelector('.copy-btn');
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+
+// ── RENDER RESULT ──
+function renderResult(outputId, text) {
+  const el = document.getElementById(outputId);
+  // Convert **Section:** headers to h3, preserve line breaks
+  const html = text
+    .split('\n')
+    .map(line => {
+      if (/^\*\*(.+?)\*\*/.test(line)) {
+        return '<h3>' + line.replace(/\*\*/g, '') + '</h3>';
+      }
+      if (/^#{1,3}\s/.test(line)) {
+        return '<h3>' + line.replace(/^#+\s/, '') + '</h3>';
+      }
+      return line;
+    })
+    .join('\n');
+  el.innerHTML = html;
+}
+
+// ── MAIN GENERATE ──
+async function generate(type) {
+  if (!apiKey) { openKeyModal(); return; }
+
+  const configs = {
+    plot: {
+      btn: 'plot-btn', spinner: 'plot-spinner', btnText: 'plot-btn-text',
+      error: 'plot-error', result: 'plot-result', output: 'plot-output',
+      btnLabel: 'Diagnose My Plot',
+      buildPrompt: buildPlotPrompt,
+    },
+    char: {
+      btn: null, spinner: 'char-spinner', btnText: 'char-btn-text',
+      error: 'char-error', result: 'char-result', output: 'char-output',
+      btnLabel: 'Audit This Character',
+      buildPrompt: buildCharPrompt,
+    },
+    scene: {
+      btn: null, spinner: 'scene-spinner', btnText: 'scene-btn-text',
+      error: 'scene-error', result: 'scene-result', output: 'scene-output',
+      btnLabel: 'Diagnose This Scene',
+      buildPrompt: buildScenePrompt,
+    },
+    dialogue: {
+      btn: null, spinner: 'dialogue-spinner', btnText: 'dialogue-btn-text',
+      error: 'dialogue-error', result: 'dialogue-result', output: 'dialogue-output',
+      btnLabel: 'Fix My Dialogue',
+      buildPrompt: buildDialoguePrompt,
+    },
+    world: {
+      btn: null, spinner: 'world-spinner', btnText: 'world-btn-text',
+      error: 'world-error', result: 'world-result', output: 'world-output',
+      btnLabel: 'Fix the Inconsistency',
+      buildPrompt: buildWorldPrompt,
+    },
+  };
+
+  const cfg = configs[type];
+  const spinnerEl = document.getElementById(cfg.spinner);
+  const btnTextEl = document.getElementById(cfg.btnText);
+  const errorEl   = document.getElementById(cfg.error);
+  const resultCard = document.getElementById(cfg.result);
+
+  // UI: loading state
+  spinnerEl.style.display = 'block';
+  btnTextEl.textContent = 'Analyzing...';
+  errorEl.classList.remove('visible');
+  resultCard.classList.remove('visible');
+
+  try {
+    const prompt = cfg.buildPrompt();
+    if (!prompt) {
+      throw new Error('Please fill in the required fields.');
+    }
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1800,
+        messages: [{ role: 'user', content: prompt }],
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `API error ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = data.content?.[0]?.text || 'No response received.';
+    renderResult(cfg.output, text);
+    resultCard.classList.add('visible');
+
+  } catch (err) {
+    errorEl.textContent = err.message;
+    errorEl.classList.add('visible');
+  } finally {
+    spinnerEl.style.display = 'none';
+    btnTextEl.textContent = cfg.btnLabel;
+  }
+}
+
+// ── PROMPT BUILDERS ──
+
+function buildPlotPrompt() {
+  const genre   = document.getElementById('plot-genre').value;
+  const stage   = document.getElementById('plot-stage').value;
+  const summary = document.getElementById('plot-summary').value.trim();
+  const problem = document.getElementById('plot-problem').value.trim();
+  const tried   = document.getElementById('plot-tried').value.trim();
+
+  if (!summary || !problem) return null;
+
+  return `You are an expert developmental editor with 20 years of experience helping fiction writers fix structural and plot problems. You are analytical, direct, and genuinely helpful — you diagnose issues clearly and give concrete, actionable recommendations.
+
+A writer has come to you with a plot problem. Analyze it carefully and provide a structured diagnosis.
+
+**Story Details:**
+- Genre: ${genre || 'Not specified'}
+- Stage where problem occurs: ${stage || 'Not specified'}
+- Story summary: ${summary}
+- The problem: ${problem}
+${tried ? `- What they've tried: ${tried}` : ''}
+
+Provide your response in this exact structure:
+
+**Root Cause Analysis**
+Identify the actual underlying problem (which may be different from how the writer described it). Be specific — don't just restate what they told you.
+
+**Why This Is Happening**
+Explain the structural or craft reason this problem exists. What's missing or misaligned?
+
+**Three Concrete Fixes**
+Give three distinct approaches to solving this problem, ordered from least disruptive to most. For each fix, explain what to change and what effect it will have on the story.
+
+**The Question to Ask Your Story**
+Give one pointed diagnostic question the writer should ask themselves — one that will reveal whether they've found the real fix or just masked the symptom.
+
+**Watch Out For**
+One common mistake writers make when trying to fix this type of problem that makes things worse.
+
+Be direct. Don't hedge. Don't soften feedback with excessive praise. This writer wants to fix their story, not be reassured.`;
+}
+
+function buildCharPrompt() {
+  const role        = document.getElementById('char-role').value;
+  const name        = document.getElementById('char-name').value.trim();
+  const description = document.getElementById('char-description').value.trim();
+  const problem     = document.getElementById('char-problem').value.trim();
+  const tags        = getSelectedTags('char-tags');
+
+  if (!description || !problem) return null;
+
+  return `You are an expert developmental editor specializing in character development. You help writers build characters that feel real, motivated, and consistent.
+
+A writer needs help with one of their characters. Analyze the problem and provide editorial guidance.
+
+**Character Information:**
+- Name: ${name || 'Not provided'}
+- Role: ${role || 'Not specified'}
+- Description/backstory: ${description}
+- The problem: ${problem}
+- Focus areas: ${tags.length ? tags.join(', ') : 'General character issues'}
+
+Provide your response in this exact structure:
+
+**Core Diagnosis**
+What is actually wrong with this character? Name the specific craft problem, not just the symptom the writer described.
+
+**The Missing Layer**
+What dimension is this character lacking that would make them feel real? (Internal contradiction, wound that drives behavior, something they want vs. something they need, etc.)
+
+**Motivation Surgery**
+Walk through this character's motivations. What do they want on the surface? What do they really want underneath? Where are the gaps or inconsistencies?
+
+**Three Specific Fixes**
+Concrete changes the writer can make — to backstory, behavior, dialogue, or scenes — that would solve the stated problem.
+
+**A Scene to Write**
+Suggest one specific scene or moment (that doesn't currently exist) that would reveal the missing dimension and make this character come alive on the page.
+
+**Red Flag**
+One thing in the character as described that will cause a bigger problem later if not addressed now.
+
+Be an honest editor. Don't compliment the concept — diagnose the problem.`;
+}
+
+function buildScenePrompt() {
+  const purpose = document.getElementById('scene-purpose').value;
+  const pov     = document.getElementById('scene-pov').value;
+  const text    = document.getElementById('scene-text').value.trim();
+  const problem = document.getElementById('scene-problem').value.trim();
+
+  if (!text || !problem) return null;
+
+  return `You are an expert developmental editor who specializes in scene-level craft. You analyze what makes scenes work and what makes them fail. Your feedback is specific, structural, and actionable — you never say "show don't tell" without explaining exactly where and how.
+
+A writer has shared a scene that isn't working.
+
+**Scene Context:**
+- Intended purpose: ${purpose || 'Not specified'}
+- Point of view: ${pov || 'Not specified'}
+- What the writer says isn't working: ${problem}
+
+**The Scene:**
+---
+${text.substring(0, 4000)}
+---
+
+Provide your response in this exact structure:
+
+**What the Scene Is Actually Doing**
+Describe what the scene is accomplishing — not what the writer intended, but what's actually happening on the page. Be precise.
+
+**The Gap**
+Where is the disconnect between what the scene needs to do and what it's currently doing?
+
+**Three Structural Notes**
+The three most important craft-level issues, each with a specific example from the scene and a concrete fix.
+
+**Line-Level Observations**
+Two or three specific moments (quote the line) that exemplify the larger problem, with a brief note on what's wrong and what to try instead.
+
+**What to Keep**
+One or two things in this scene that are working and should be preserved in revision.
+
+**The Revision Question**
+One question the writer should answer before touching a single word — the answer will clarify everything.
+
+Give real editorial feedback. Name the specific problems. Be direct.`;
+}
+
+function buildDialoguePrompt() {
+  const context = document.getElementById('dialogue-context').value.trim();
+  const goal    = document.getElementById('dialogue-goal').value.trim();
+  const text    = document.getElementById('dialogue-text').value.trim();
+  const problem = document.getElementById('dialogue-problem').value.trim();
+
+  if (!text || !context) return null;
+
+  return `You are a dialogue specialist — an editor who has spent years helping writers make conversations feel real, layered, and charged with subtext. You know that great dialogue is about what people don't say as much as what they do.
+
+A writer needs help fixing a dialogue exchange.
+
+**Context:**
+- Who are these people: ${context}
+- What the exchange should accomplish: ${goal || 'Not specified'}
+- What the writer says is wrong: ${problem || 'Not specified'}
+
+**The Dialogue:**
+---
+${text.substring(0, 3000)}
+---
+
+Provide your response in this exact structure:
+
+**What This Dialogue Is Actually Saying**
+What is the conversation doing on the page? What is it failing to hide that should be hidden? What is it hiding that should be revealed?
+
+**Subtext Audit**
+Where does the dialogue go "on the nose" — where characters say exactly what they mean when they should be deflecting, avoiding, or lying? Quote specific lines.
+
+**Voice Distinctiveness**
+Could you swap these characters' lines without noticing? If so, identify what each character's voice should sound like and where it's missing.
+
+**Three Revision Strategies**
+Three specific techniques this writer should use in revision — with examples of how to apply them to lines in the exchange.
+
+**Reframe Two Lines**
+Pick two lines from the exchange that aren't working and show one alternative version of each that demonstrates the strategy. (You're not rewriting the scene — just modeling the technique.)
+
+**The Underlying Tension**
+What is the real thing these characters are not saying to each other? Define it clearly. If the writer builds every line toward revealing/avoiding that thing, the scene will work.
+
+Be a rigorous dialogue editor. Quote specific lines. Be precise.`;
+}
+
+function buildWorldPrompt() {
+  const type        = document.getElementById('world-type').value;
+  const rules       = document.getElementById('world-rules').value.trim();
+  const problem     = document.getElementById('world-problem').value.trim();
+  const constraints = document.getElementById('world-constraints').value.trim();
+
+  if (!rules || !problem) return null;
+
+  return `You are an expert in speculative fiction worldbuilding and story logic. You help writers identify and fix internal inconsistencies, continuity errors, and logical gaps in their world-building without destroying the story they've already written.
+
+A writer has discovered a consistency problem in their world.
+
+**World Details:**
+- Setting type: ${type || 'Not specified'}
+- Established world rules: ${rules}
+- The inconsistency or problem: ${problem}
+${constraints ? `- Constraints (cannot be changed): ${constraints}` : ''}
+
+Provide your response in this exact structure:
+
+**Nature of the Problem**
+Classify the inconsistency: Is this a logical contradiction in the rules? A continuity error? A gap in the established system? A consequence that wasn't followed through? Be precise.
+
+**Why Readers Will Notice**
+Explain the reader experience — when will this break immersion, and how severely? Not all inconsistencies are equal.
+
+**Three Fix Approaches**
+Three distinct ways to resolve this, ranging from minimal disruption to more significant revision. For each:
+- What it requires changing (and where)
+- How it affects the rest of the story
+- Its strengths and weaknesses as a solution
+
+**The Cleanest Solution**
+Your recommendation: which fix preserves the story best while maintaining internal logic? Why?
+
+**Downstream Consequences to Check**
+Three other places in the story where this inconsistency may have created ripple effects the writer hasn't noticed yet.
+
+**A Rule Refinement**
+If relevant, suggest a small refinement to the world's rules that would prevent this type of problem from recurring.
+
+Think like a story logic specialist. Prioritize solutions that preserve what the writer has already built.`;
+}
+</script>
+</body>
+</html>
